@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, String
+from sqlalchemy.orm import relationship
 
 from app.database import Base
 
@@ -26,6 +27,7 @@ class Patient(Base):
     created_by = Column(String, nullable=False)
     created_by_role = Column(String, nullable=False)
     created_at = Column(DateTime, nullable=False, default=utc_now)
+    conditions = relationship("Condition", order_by="Condition.started_at")
 
 
 class Encounter(Base):
@@ -53,6 +55,7 @@ class Observation(Base):
     value_number = Column(Float)
     unit = Column(String)
     value_text = Column(String)
+    components = relationship("ObservationComponent", lazy="selectin")
 
 
 class ObservationComponent(Base):

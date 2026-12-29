@@ -9,3 +9,11 @@ Base = declarative_base()
 @event.listens_for(engine, "connect")
 def enable_foreign_keys(connection, record):
     connection.execute("PRAGMA foreign_keys = ON")
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

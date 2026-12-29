@@ -16,11 +16,6 @@ def get_id(reference):
     return reference["reference"].replace("urn:uuid:", "")
 
 
-def get_code(data):
-    coding = data["coding"][0]
-    return {"code": coding["code"], "code_system": coding["system"], "label": coding["display"]}
-
-
 def make_patient(data):
     name = data["name"][0]
     return Patient(
@@ -36,22 +31,28 @@ def make_patient(data):
 
 
 def make_encounter(data):
+    coding = data["type"][0]["coding"][0]
     return Encounter(
         id=data["id"],
         patient_id=get_id(data["subject"]),
+        code=coding["code"],
+        code_system=coding["system"],
+        label=coding["display"],
         started_at=to_utc(data["period"]["start"]),
         ended_at=to_utc(data["period"].get("end")),
-        **get_code(data["type"][0]),
     )
 
 
 def make_observation(data):
+    coding = data["code"]["coding"][0]
     observation = Observation(
         id=data["id"],
         patient_id=get_id(data["subject"]),
         encounter_id=get_id(data["encounter"]),
+        code=coding["code"],
+        code_system=coding["system"],
+        label=coding["display"],
         observed_at=to_utc(data["effectiveDateTime"]),
-        **get_code(data["code"]),
     )
     if "valueQuantity" in data:
         observation.value_number = data["valueQuantity"]["value"]
@@ -64,51 +65,63 @@ def make_observation(data):
 
 
 def make_component(observation_id, data):
+    coding = data["code"]["coding"][0]
     return ObservationComponent(
         observation_id=observation_id,
+        code=coding["code"],
+        code_system=coding["system"],
+        label=coding["display"],
         value_number=data["valueQuantity"]["value"],
         unit=data["valueQuantity"]["unit"],
-        **get_code(data["code"]),
     )
 
 
 def make_condition(data):
+    coding = data["code"]["coding"][0]
     return Condition(
         id=data["id"],
         patient_id=get_id(data["subject"]),
         encounter_id=get_id(data["encounter"]),
+        code=coding["code"],
+        code_system=coding["system"],
+        label=coding["display"],
         started_at=to_utc(data["onsetDateTime"]),
         ended_at=to_utc(data.get("abatementDateTime")),
-        **get_code(data["code"]),
     )
 
 
 def read_file(path):
     bundle = json.loads(path.read_text(encoding="utf-8"))
-    rows = []
+    patients = []
+    encounters = []
+    observations = []
+    components = []
+    conditions = []
     for entry in bundle["entry"]:
         data = entry["resource"]
         if data["resourceType"] == "Patient":
-            rows.append(make_patient(data))
+            patients.append(make_patient(data))
         elif data["resourceType"] == "Encounter":
-            rows.append(make_encounter(data))
+            encounters.append(make_encounter(data))
         elif data["resourceType"] == "Condition":
-            rows.append(make_condition(data))
+            conditions.append(make_condition(data))
         elif data["resourceType"] == "Observation":
-            rows.append(make_observation(data))
+            observations.append(make_observation(data))
             for component in data.get("component", []):
-                rows.append(make_component(data["id"], component))
-    return rows
+                components.append(make_component(data["id"], component))
+    return [patients, encounters, observations, components, conditions]
 
 
 def fill_database(session):
     for path in Path("data").glob("*.json"):
         try:
-            rows = read_file(path)
+            tables = read_file(path)
         except Exception as error:
             print("Skipped", path.name, repr(error))
             continue
-        session.bulk_save_objects(rows)
+        for rows in tables:
+            session.add_all(rows)
+            session.flush()
     session.commit()
 
 
