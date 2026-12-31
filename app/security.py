@@ -8,3 +8,10 @@ def new_key():
 
 def hash_key(key):
     return hashlib.sha256(key.encode()).hexdigest()
+
+
+PSEUDONYM_SECRET = "hosapi-demo-secret"
+
+
+def make_pseudonym(patient_id):
+    return hash_key(PSEUDONYM_SECRET + patient_id)[:16]

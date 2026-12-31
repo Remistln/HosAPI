@@ -10,6 +10,7 @@ DEMO_USERS = [
     ["Dr Martin", "clinician", None, "f822dfdb2ad702b0adf313aec02b59bc"],
     ["Alice Data", "data_manager", None, "88389918addc136d8889fdcd5309122f"],
     ["Keisha Kris", "patient", "00607762-6d48-45f6-b6fb-fe4c8abae329", "e19ac13c8963d85f729508df8f577f89"],
+    ["Nora Stats", "data_analyst", None, "88e8070c6054b5672680995bc9b8d049"],
     ["Hedy Wuckert", "patient", "434b1ea6-26c5-4e88-8a46-23cb2b3b830f", "6a69d2c882556d250dd0329f46d2fdeb"],
 ]
 

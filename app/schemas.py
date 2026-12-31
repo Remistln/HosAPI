@@ -96,3 +96,36 @@ class CommentOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class AnonymousPatientOut(BaseModel):
+    patient: str
+    gender: str
+    age_group: str
+    deceased: bool
+
+
+class AnonymousComponentOut(BaseModel):
+    code: str
+    label: str
+    value_number: float
+    unit: str
+
+
+class AnonymousObservationOut(BaseModel):
+    patient: str
+    code: str
+    label: str
+    month: str
+    value_number: float | None
+    unit: str | None
+    value_text: str | None
+    components: list[AnonymousComponentOut]
+
+
+class AnonymousConditionOut(BaseModel):
+    patient: str
+    code: str
+    label: str
+    start_month: str
+    end_month: str | None

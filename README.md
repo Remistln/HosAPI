@@ -54,7 +54,7 @@ creates it and loads the JSON files
 Every request needs an "Api-Key" header. The key is linked to a user in the
 "users" table, which gives their role. Only a hash of the key is stored.
 
-Four demo users are created automatically at startup. Their keys are below
+Five demo users are created automatically at startup. Their keys are below
 
 In "/docs", click Authorize and paste a key. To change role, click
 Authorize, then Logout, and paste another key.
@@ -77,6 +77,15 @@ python create_user.py "John Doe" patient PATIENT_ID
 | `GET /patients/{id}/comments` | Comments on a record | yes | own only | yes |
 | `POST /patients/{id}/comments` | Add a comment | yes | no | no |
 | `POST /patients` | Register a new patient | no | no | yes |
+
+The data analyst has no access to these endpoints. They can only use the
+anonymized ones:
+
+| Method and path | Purpose |
+|---|---|
+| `GET /analytics/patients` | Anonymized list of patients |
+| `GET /analytics/observations?code=` | Anonymized observations for one LOINC code (required) |
+| `GET /analytics/conditions?code=` | Anonymized diagnoses, with an optional SNOMED CT code |
 
 There is no endpoint to modify or delete clinical data. The only way to
 "update" a record is to add a comment.
@@ -130,5 +139,6 @@ Send the key in the Api-Key header. In /docs, click Authorize and paste it
 |---|---|---|---|
 | Dr Martin | clinician | f822dfdb2ad702b0adf313aec02b59bc | all |
 | Alice Data | data_manager | 88389918addc136d8889fdcd5309122f | all |
+| Nora Stats | data_analyst | 88e8070c6054b5672680995bc9b8d049 | anonymized data only |
 | Keisha Kris | patient | e19ac13c8963d85f729508df8f577f89 | 00607762-6d48-45f6-b6fb-fe4c8abae329 |
 | Hedy Wuckert | patient | 6a69d2c882556d250dd0329f46d2fdeb | 434b1ea6-26c5-4e88-8a46-23cb2b3b830f |

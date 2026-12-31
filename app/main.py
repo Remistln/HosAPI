@@ -5,8 +5,11 @@ from fastapi.security import APIKeyHeader
 
 from app.database import get_db
 from app.load_data import prepare_database
-from app.models import Comment, Encounter, Observation, Patient, User
+from app.models import Comment, Condition, Encounter, Observation, Patient, User
 from app.schemas import (
+    AnonymousConditionOut,
+    AnonymousObservationOut,
+    AnonymousPatientOut,
     CommentCreate,
     CommentOut,
     EncounterOut,
@@ -15,7 +18,7 @@ from app.schemas import (
     PatientOut,
     PatientSummary,
 )
-from app.security import hash_key
+from app.security import hash_key, make_pseudonym
 
 prepare_database()
 
@@ -33,11 +36,7 @@ PATIENT_ERRORS = {
 
 app = FastAPI(
     title="HosAPI",
-    description="Hospital data service. Every request needs an `Api-Key` header"
-    "The key identifies the user and their role (clinician, patient or data_manager)"
-    "A patient can only read their own record"
-    "Clinical data can never be modified or deleted, only comments can be added"
-    "All dates and times are in UTC",
+    description="Hospital data service. Every request needs an \"Api-Key\" header. The key identifies the user and their role (clinician, patient, data_manager or data_analyst). A patient can only read their own record. Clinical data can never be modified or deleted, only comments can be added and all dates and times are in UTC",
 )
 
 
@@ -63,6 +62,7 @@ def find_patient(patient_id, db):
 
 
 def read_patient(patient_id, user, db):
+    check_role(user, ["clinician", "patient", "data_manager"])
     if user.role == "patient" and user.patient_id != patient_id:
         raise HTTPException(403, "You can only see your own record")
     return find_patient(patient_id, db)
@@ -141,7 +141,7 @@ def list_encounters(patient_id, user=Depends(get_user), db=Depends(get_db)):
     responses=PATIENT_ERRORS,
     tags=["Clinical data"],
     summary="List the observations of a patient",
-    description="Returns measurements (oldest first), use `code` to keep only one LOINC code, patients can only see their own record",
+    description="Returns measurements (oldest first), use \"code\" to keep only one LOINC code, patients can only see their own record",
 )
 def list_observations(
     patient_id,
@@ -198,3 +198,110 @@ def add_comment(
     db.add(comment)
     db.commit()
     return comment
+
+
+def get_age_group(birth_date, deceased_at):
+    end = date.today()
+    if deceased_at is not None:
+        end = deceased_at.date()
+    age = end.year - birth_date.year
+    if (end.month, end.day) < (birth_date.month, birth_date.day):
+        age = age - 1
+    if age >= 90:
+        return "90+"
+    start = age // 10 * 10
+    return str(start) + "-" + str(start + 9)
+
+
+def get_month(value):
+    if value is None:
+        return None
+    return value.strftime("%Y-%m")
+
+
+@app.get(
+    "/analytics/patients",
+    response_model=list[AnonymousPatientOut],
+    responses=ERRORS,
+    tags=["Analytics"],
+    summary="List anonymized patients",
+    description="Returns one row per patient without name or birth date: a pseudonym, the gender, a 10-year age group and whether the patient is deceased"
+    "Allowed for data analysts only.",
+)
+def list_anonymous_patients(user=Depends(get_user), db=Depends(get_db)):
+    check_role(user, ["data_analyst"])
+    result = []
+    for patient in db.query(Patient).all():
+        row = {
+            "patient": make_pseudonym(patient.id),
+            "gender": patient.gender,
+            "age_group": get_age_group(patient.birth_date, patient.deceased_at),
+            "deceased": patient.deceased_at is not None,
+        }
+        result.append(row)
+    result.sort(key=lambda row: row["patient"])
+    return result
+
+
+@app.get(
+    "/analytics/observations",
+    response_model=list[AnonymousObservationOut],
+    responses=ERRORS,
+    tags=["Analytics"],
+    summary="List anonymized observations for one code",
+    description="Returns all the measurements of one LOINC code, patients are replaced by a pseudonym and dates are reduced to the month, allowed for data analysts only",
+)
+def list_anonymous_observations(code, user=Depends(get_user), db=Depends(get_db)):
+    check_role(user, ["data_analyst"])
+    result = []
+    for observation in db.query(Observation).filter(Observation.code == code).all():
+        components = []
+        for component in observation.components:
+            components.append(
+                {
+                    "code": component.code,
+                    "label": component.label,
+                    "value_number": component.value_number,
+                    "unit": component.unit,
+                }
+            )
+        row = {
+            "patient": make_pseudonym(observation.patient_id),
+            "code": observation.code,
+            "label": observation.label,
+            "month": get_month(observation.observed_at),
+            "value_number": observation.value_number,
+            "unit": observation.unit,
+            "value_text": observation.value_text,
+            "components": components,
+        }
+        result.append(row)
+    result.sort(key=lambda row: (row["month"], row["patient"]))
+    return result
+
+
+@app.get(
+    "/analytics/conditions",
+    response_model=list[AnonymousConditionOut],
+    responses=ERRORS,
+    tags=["Analytics"],
+    summary="List anonymized diagnoses",
+    description="Returns all the diagnoses, patients are replaced by a pseudonym and dates are reduced to the month. Use `code` to keep only one SNOMED CT code, allowed for data analysts only",
+)
+def list_anonymous_conditions(code=None, user=Depends(get_user), db=Depends(get_db)):
+    check_role(user, ["data_analyst"])
+    query = db.query(Condition)
+    if code is not None:
+        query = query.filter(Condition.code == code)
+    result = []
+    for condition in query.all():
+        row = {
+            "patient": make_pseudonym(condition.patient_id),
+            "code": condition.code,
+            "label": condition.label,
+            "start_month": get_month(condition.started_at),
+            "end_month": get_month(condition.ended_at),
+        }
+        result.append(row)
+    result.sort(key=lambda row: (row["start_month"], row["patient"]))
+    return result

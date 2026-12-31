@@ -4,7 +4,7 @@ from app.database import Base, SessionLocal, engine
 from app.models import Patient, User
 from app.security import hash_key, new_key
 
-ROLES = ["clinician", "patient", "data_manager"]
+ROLES = ["clinician", "patient", "data_manager", "data_analyst"]
 
 
 def main():
@@ -19,7 +19,7 @@ def main():
         patient_id = sys.argv[3]
 
     if role not in ROLES:
-        print("ROLE must be clinician, patient or data_manager")
+        print("ROLE must be clinician, patient, data_manager or data_analyst")
         return
     if role == "patient" and patient_id is None:
         print("A patient user needs a PATIENT_ID")
