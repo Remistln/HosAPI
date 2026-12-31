@@ -91,3 +91,13 @@ class Comment(Base):
     author = Column(String, nullable=False)
     author_role = Column(String, nullable=False)
     created_at = Column(DateTime, nullable=False, default=utc_now)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(String, primary_key=True, default=new_id)
+    name = Column(String, nullable=False, unique=True)
+    role = Column(String, nullable=False)
+    patient_id = Column(String, ForeignKey("patients.id"))
+    api_key_hash = Column(String, nullable=False, unique=True)

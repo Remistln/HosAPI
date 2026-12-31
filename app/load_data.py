@@ -3,7 +3,15 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from app.database import Base, SessionLocal, engine
-from app.models import Condition, Encounter, Observation, ObservationComponent, Patient
+from app.models import Condition, Encounter, Observation, ObservationComponent, Patient, User
+from app.security import hash_key
+
+DEMO_USERS = [
+    ["Dr Martin", "clinician", None, "f822dfdb2ad702b0adf313aec02b59bc"],
+    ["Alice Data", "data_manager", None, "88389918addc136d8889fdcd5309122f"],
+    ["Keisha Kris", "patient", "00607762-6d48-45f6-b6fb-fe4c8abae329", "e19ac13c8963d85f729508df8f577f89"],
+    ["Hedy Wuckert", "patient", "434b1ea6-26c5-4e88-8a46-23cb2b3b830f", "6a69d2c882556d250dd0329f46d2fdeb"],
+]
 
 
 def to_utc(text):
@@ -125,13 +133,26 @@ def fill_database(session):
     session.commit()
 
 
+def create_demo_users(session):
+    for name, role, patient_id, key in DEMO_USERS:
+        if session.query(User).filter(User.name == name).first() is not None:
+            continue
+        if patient_id is not None and session.get(Patient, patient_id) is None:
+            continue
+        user = User(name=name, role=role, patient_id=patient_id, api_key_hash=hash_key(key))
+        session.add(user)
+        print("Demo user created:", name)
+    session.commit()
+
+
 def prepare_database():
     Base.metadata.create_all(engine)
     session = SessionLocal()
     if session.query(Patient).first() is None:
-        print("Empty database, loading the data...")
+        print("Empty database, the datas are loading")
         fill_database(session)
         print("Patients loaded:", session.query(Patient).count())
     else:
         print("Database already filled")
+    create_demo_users(session)
     session.close()
